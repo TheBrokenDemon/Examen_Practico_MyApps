@@ -9,7 +9,7 @@ from datetime import date
 
 import pytest
 
-from prestamos import dias_de_atraso, prestar
+from prestamos import calcular_multa, devolver, dias_de_atraso, prestar, renovar
 
 HOY = date(2026, 11, 2)
 
@@ -102,3 +102,111 @@ def test_dias_de_atraso_devuelto_un_dia_antes_es_0():
 
 def test_dias_de_atraso_devuelto_una_semana_antes_es_0():
     assert dias_de_atraso(date(2026, 11, 10), date(2026, 11, 3)) == 0
+
+
+def test_devolver_no_existe_da_error():
+    prestamos = [prestamo(1, "L1", "Ana Quispe")]
+    with pytest.raises(ValueError, match="No existe el préstamo 7"):
+        devolver(prestamos, 7, date(2026, 11, 5))
+    assert len(prestamos) == 1
+    assert prestamos[0]["devuelto"] is None
+
+
+def test_devolver_ya_devuelto_da_error():
+    prestamos = [prestamo(1, "L1", "Ana Quispe", devuelto=date(2026, 11, 1))]
+    with pytest.raises(ValueError, match="El préstamo 1 ya fue devuelto"):
+        devolver(prestamos, 1, date(2026, 11, 5))
+    assert prestamos[0]["devuelto"] == date(2026, 11, 1)
+
+
+def test_devolver_registra_la_fecha_y_devuelve_el_prestamo():
+    prestamos = [prestamo(1, "L1", "Ana Quispe")]
+    resultado = devolver(prestamos, 1, date(2026, 11, 5))
+    assert resultado == prestamos[0]
+    assert prestamos[0]["devuelto"] == date(2026, 11, 5)
+
+
+def test_calcular_multa_no_devuelto_da_error():
+    p = prestamo(7, "L7", "Ana Quispe")
+    with pytest.raises(ValueError, match="El préstamo 7 no ha sido devuelto"):
+        calcular_multa(p)
+    assert p["devuelto"] is None
+
+
+def test_calcular_multa_sin_atraso_devuelto_en_limite_es_0():
+    p = prestamo(1, "L1", "Ana Quispe", devuelto=date(2026, 11, 3))
+    assert calcular_multa(p) == 0
+
+
+def test_calcular_multa_sin_atraso_devuelto_antes_es_0():
+    p = prestamo(1, "L1", "Ana Quispe", devuelto=date(2026, 11, 2))
+    assert calcular_multa(p) == 0
+
+
+def test_calcular_multa_un_dia_de_atraso():
+    p = prestamo(1, "L1", "Ana Quispe", devuelto=date(2026, 11, 4))
+    # dias_de_atraso: límite 11-03, devolución 11-04 -> 1 día -> 50 céntimos
+    assert calcular_multa(p) == 50
+
+
+def test_calcular_multa_varios_dias():
+    p = prestamo(1, "L1", "Ana Quispe", devuelto=date(2026, 11, 6))
+    # 3 días de atraso -> 150 céntimos
+    assert calcular_multa(p) == 150
+
+
+def test_calcular_multa_tope_maximo():
+    p = prestamo(1, "L1", "Ana Quispe", devuelto=date(2026, 12, 10))
+    assert calcular_multa(p) == 1000
+
+
+def test_renovar_no_existe_da_error():
+    prestamos = [prestamo(1, "L1", "Ana Quispe")]
+    with pytest.raises(ValueError, match="No existe el préstamo 7"):
+        renovar(prestamos, 7, date(2026, 11, 5))
+    assert len(prestamos) == 1
+
+
+def test_renovar_ya_devuelto_da_error():
+    prestamos = [prestamo(1, "L1", "Ana Quispe", devuelto=date(2026, 11, 1))]
+    with pytest.raises(ValueError, match="El préstamo 1 ya fue devuelto"):
+        renovar(prestamos, 1, date(2026, 11, 5))
+    assert prestamos[0]["renovado"] is False
+
+
+def test_renovar_ya_renovado_da_error():
+    p = prestamo(1, "L1", "Ana Quispe")
+    p["renovado"] = True
+    prestamos = [p]
+    with pytest.raises(ValueError, match="El préstamo 1 ya se renovó una vez"):
+        renovar(prestamos, 1, date(2026, 11, 5))
+    assert prestamos[0]["renovado"] is True
+
+
+def test_renovar_vencido_da_error():
+    p = prestamo(1, "L1", "Ana Quispe")
+    p["fecha_limite"] = date(2026, 11, 3)
+    prestamos = [p]
+    with pytest.raises(ValueError, match="El préstamo 1 está vencido y no se puede renovar"):
+        renovar(prestamos, 1, date(2026, 11, 5))
+    assert prestamos[0]["fecha_limite"] == date(2026, 11, 3)
+
+
+def test_renovar_en_limite_se_puede():
+    p = prestamo(1, "L1", "Ana Quispe")
+    p["fecha_limite"] = date(2026, 11, 5)
+    prestamos = [p]
+    resultado = renovar(prestamos, 1, date(2026, 11, 5))
+    assert resultado == prestamos[0]
+    assert prestamos[0]["fecha_limite"] == date(2026, 11, 12)
+    assert prestamos[0]["renovado"] is True
+
+
+def test_renovar_extiende_7_dias_y_marca_renovado():
+    p = prestamo(1, "L1", "Ana Quispe")
+    p["fecha_limite"] = date(2026, 11, 3)
+    prestamos = [p]
+    resultado = renovar(prestamos, 1, date(2026, 11, 2))
+    assert resultado == prestamos[0]
+    assert prestamos[0]["fecha_limite"] == date(2026, 11, 10)
+    assert prestamos[0]["renovado"] is True

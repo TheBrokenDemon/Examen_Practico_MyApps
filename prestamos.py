@@ -77,9 +77,9 @@ def dias_de_atraso(fecha_limite, fecha_devolucion):
     transcurridos después de la fecha límite (límite día 10,
     devolución día 11 -> 1).
     """
-    if fecha_devolucion < fecha_limite:
+    if fecha_devolucion <= fecha_limite:
         return 0
-    return (fecha_devolucion - fecha_limite).days + 1
+    return (fecha_devolucion - fecha_limite).days
 
 
 def devolver(prestamos, id_prestamo, fecha):
@@ -92,7 +92,13 @@ def devolver(prestamos, id_prestamo, fecha):
       "El préstamo 7 ya fue devuelto".
     - Si no, guarda la fecha en "devuelto".
     """
-    raise NotImplementedError("devolver() aún no está implementada")
+    for prestamo in prestamos:
+        if prestamo["id"] == id_prestamo:
+            if prestamo["devuelto"] is not None:
+                raise ValueError(f"El préstamo {id_prestamo} ya fue devuelto")
+            prestamo["devuelto"] = fecha
+            return prestamo
+    raise ValueError(f"No existe el préstamo {id_prestamo}")
 
 
 def calcular_multa(prestamo):
@@ -104,7 +110,12 @@ def calcular_multa(prestamo):
     - La multa es 50 céntimos por cada día de atraso (usa dias_de_atraso),
       con un máximo de 1000 céntimos (S/ 10.00).
     """
-    raise NotImplementedError("calcular_multa() aún no está implementada")
+    if prestamo["devuelto"] is None:
+        raise ValueError(f"El préstamo {prestamo['id']} no ha sido devuelto")
+    multa = dias_de_atraso(prestamo["fecha_limite"], prestamo["devuelto"]) * MULTA_POR_DIA
+    if multa > MULTA_MAXIMA:
+        multa = MULTA_MAXIMA
+    return multa
 
 
 def renovar(prestamos, id_prestamo, hoy):
@@ -120,4 +131,15 @@ def renovar(prestamos, id_prestamo, hoy):
     - La nueva fecha límite es la fecha límite anterior + 7 días (no hoy + 7),
       y renovado pasa a True.
     """
-    raise NotImplementedError("renovar() aún no está implementada")
+    for prestamo in prestamos:
+        if prestamo["id"] == id_prestamo:
+            if prestamo["devuelto"] is not None:
+                raise ValueError(f"El préstamo {id_prestamo} ya fue devuelto")
+            if prestamo["renovado"]:
+                raise ValueError(f"El préstamo {id_prestamo} ya se renovó una vez")
+            if hoy > prestamo["fecha_limite"]:
+                raise ValueError(f"El préstamo {id_prestamo} está vencido y no se puede renovar")
+            prestamo["fecha_limite"] = prestamo["fecha_limite"] + timedelta(days=7)
+            prestamo["renovado"] = True
+            return prestamo
+    raise ValueError(f"No existe el préstamo {id_prestamo}")

@@ -115,5 +115,8 @@ Copia este bloque para cada entrada nueva:
 Completa esta sección al final del examen:
 
 - **Modelo y proveedor:** (por ejemplo: el modelo y el servicio que usaste en OpenCode)
+Se utilizo el programa de OpenCode, modelo BeamFree en Medium, con el compilador de VisualStudioCode para revisar el codigo y mensajes agregados por el agente
 - **Qué hizo la IA:** ...
+Implemento el plan del ciclo de desarollo, primero tests y luego la implementacion, dentro de las restricciones dadas.
 - **Qué hice yo:** ...
+Discercion de los resultados dados por el agente, que esten dentro de las normas y restricciones dadas, como tambien el seguimiento paso a paso del plan propuesto y manejo de comandos git desde la terminal.
